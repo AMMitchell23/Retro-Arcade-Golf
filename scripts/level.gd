@@ -4,6 +4,7 @@ extends Node2D
 ## Runs turn-based play: one player shoots at a time, the others wait.
 
 const BallScene := preload("res://scenes/ball.tscn")
+const RouletteScene := preload("res://scenes/roulette_wheel.tscn")
 
 @export var hole_name := "HOLE 1"
 @export var par := 3
@@ -27,7 +28,7 @@ const STOP_SPEED := 8.0     # below this the ball counts as stopped
 const STOP_TIME := 0.6      # ...for this many seconds
 const MAX_ROLL_TIME := 12.0 # safety net for a ball that never settles
 
-enum State { AIMING, SWINGING, ROLLING, WAITING, FINISHED }
+enum State { AIMING, SPINNING, SWINGING, ROLLING, WAITING, FINISHED }
 
 var state := State.WAITING
 var balls: Array[GolfBall] = []
@@ -39,6 +40,7 @@ var still_timer := 0.0
 var roll_timer := 0.0
 var last_rest := Vector2.ZERO
 var _solid_polygon := PackedVector2Array()
+var roulette: RouletteWheel
 
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: GameHUD = $HUD
@@ -74,6 +76,9 @@ func _ready() -> void:
 	camera.reset_smoothing()
 
 	hud.setup(hole_name, par)
+	# The roulette wheel overlay draws on the HUD's layer, above the course.
+	roulette = RouletteScene.instantiate()
+	hud.add_child(roulette)
 	_start_turn(0)
 
 
@@ -94,9 +99,17 @@ func _start_turn(index: int) -> void:
 
 
 func _shoot() -> void:
-	# Swing the club first; the ball leaves when the club reaches it.
-	state = State.SWINGING
+	# The shot is planned: spin the roulette wheel for a modifier (FR-18).
+	state = State.SPINNING
 	aim_line.visible = false
+	roulette.spin()
+	var modifier: Dictionary = await roulette.spin_finished
+	if state != State.SPINNING:
+		return
+	hud.flash(modifier["name"], RouletteWheel.color_of(modifier))
+
+	# Swing the club; the ball leaves when the club reaches it.
+	state = State.SWINGING
 	golfer.swing(power)
 	await golfer.impact
 	if state != State.SWINGING:
@@ -107,8 +120,8 @@ func _shoot() -> void:
 	state = State.ROLLING
 	still_timer = 0.0
 	roll_timer = 0.0
-	# TODO (FR-18/19): spin the roulette wheel here and modify the shot.
-	ball.launch(_aim_direction() * MAX_SHOT_SPEED * power / 100.0)
+	# Apply the roulette modifier to the stroke (FR-19).
+	ball.launch(roulette.apply(_aim_direction() * MAX_SHOT_SPEED * power / 100.0))
 	_refresh_hud()
 
 
@@ -205,7 +218,8 @@ func _process(delta: float) -> void:
 	var aiming := state == State.AIMING
 	aim_line.visible = aiming
 	# Keep the golfer on screen through the swing's follow-through.
-	golfer.visible = aiming or state == State.SWINGING or golfer.is_swinging()
+	golfer.visible = aiming or state == State.SPINNING or state == State.SWINGING \
+			or golfer.is_swinging()
 	if not aiming:
 		return
 

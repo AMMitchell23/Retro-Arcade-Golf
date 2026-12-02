@@ -32,6 +32,8 @@ Built with **Godot 4.7** (GDScript).
 Local multiplayer is hot-seat and turn-based (FR-16): players share the keyboard and take turns, the others' balls are dimmed.
 A results screen (FR-26) ranks players by strokes at the end of the hole.
 
+After a shot is confirmed, a roulette wheel (FR-18, FR-19) spins and lands on one of eight modifiers that change the launch velocity: POWER BOOST (x1.3), WEAK SWING (x0.6), TAILWIND / HEADWIND (+/-300 horizontal speed), STEADY (no change), REVERSE (flips left/right), MOON SHOT (25 degrees steeper, x1.15) and WOBBLE (random tilt up to 15 degrees). Press Space or click to skip the spin. Modifiers live in `MODIFIERS` in `scripts/roulette_wheel.gd`.
+
 ## Project layout
 
 ```
@@ -56,7 +58,6 @@ scripts/hud.gd         HUD text, messages, results
 
 ## Next up (from the SRS)
 
-- Roulette wheel modifier after the shot is planned (FR-18, FR-19): hook is marked `TODO` in `level.gd` `_shoot()`.
 - Shot clock and skipping a turn when it runs out (FR-22, FR-23).
 - Scorecard between holes and more levels (FR-25, FR-13).
 - Player names and colors picked in a lobby (FR-05, FR-06).
