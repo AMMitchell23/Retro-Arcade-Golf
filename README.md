@@ -30,6 +30,7 @@ Built with **Godot 4.7** (GDScript).
 | PB-06 | Neon/ASCII style (start) | `assets/neon_theme.tres`, drawing code in `level.gd` / `ball.gd` |
 
 Local multiplayer is hot-seat and turn-based (FR-16): players share the keyboard and take turns, the others' balls are dimmed.
+A shot clock (FR-22, FR-23) gives each player 20 seconds to shoot; if it runs out the turn is skipped. Change `shot_clock_seconds` and `skip_penalty` on a level's root node to tune it.
 A results screen (FR-26) ranks players by strokes at the end of the hole.
 
 ## Project layout

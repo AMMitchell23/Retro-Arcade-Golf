@@ -3,6 +3,10 @@ extends CanvasLayer
 ## In-game HUD (Fig. 6): hole info, stroke count, aim readout, scores, results.
 
 const BAR_LENGTH := 20
+## The shot clock turns red and blinks at this many seconds or fewer.
+const CLOCK_WARNING := 5
+const CLOCK_COLOR := Color("#ffe600")
+const CLOCK_WARNING_COLOR := Color("#ff3b3b")
 
 var _hole_name := ""
 var _par := 0
@@ -10,6 +14,7 @@ var _message_tween: Tween
 
 @onready var info: Label = $Info
 @onready var scores: Label = $Scores
+@onready var clock: Label = $Clock
 @onready var aim: Label = $Aim
 @onready var message: Label = $Message
 @onready var results: PanelContainer = $Results
@@ -19,6 +24,7 @@ var _message_tween: Tween
 func _ready() -> void:
 	results.visible = false
 	message.visible = false
+	clock.visible = false
 	$Results/Box/AgainButton.pressed.connect(func() -> void: get_tree().reload_current_scene())
 	$Results/Box/MenuButton.pressed.connect(Game.go_to_main_menu)
 
@@ -35,6 +41,20 @@ func update_turn(player: Dictionary, show_name: bool) -> void:
 	lines += "STROKES %d" % player["strokes"]
 	info.text = lines
 	info.add_theme_color_override("font_color", player["color"])
+
+
+## Shot clock readout (FR-22). Turns red and blinks in the last few seconds.
+func update_clock(seconds_left: int) -> void:
+	clock.visible = true
+	clock.text = "SHOT CLOCK %2d" % seconds_left
+	var warning := seconds_left <= CLOCK_WARNING
+	clock.add_theme_color_override("font_color", CLOCK_WARNING_COLOR if warning else CLOCK_COLOR)
+	# Blink: odd seconds dim in the warning zone.
+	clock.modulate.a = 0.45 if warning and seconds_left % 2 == 1 else 1.0
+
+
+func hide_clock() -> void:
+	clock.visible = false
 
 
 func update_aim(angle: float, power: float) -> void:
@@ -76,5 +96,6 @@ func show_results(players: Array[Dictionary], par: int) -> void:
 			i + 1, p["name"], ".".repeat(8), p["strokes"], p["strokes"] - par])
 	table.text = "\n".join(lines)
 	aim.visible = false
+	clock.visible = false
 	results.visible = true
 	$Results/Box/AgainButton.grab_focus()

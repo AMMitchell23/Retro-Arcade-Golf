@@ -4,6 +4,7 @@ extends Node2D
 ## Runs turn-based play: one player shoots at a time, the others wait.
 
 const BallScene := preload("res://scenes/ball.tscn")
+const ShotClockScene := preload("res://scenes/shot_clock.tscn")
 
 @export var hole_name := "HOLE 1"
 @export var par := 3
@@ -16,6 +17,10 @@ const BallScene := preload("res://scenes/ball.tscn")
 @export var ground_points := PackedVector2Array()
 @export var ground_color := Color("#39ff14")
 @export var fill_color := Color(0.02, 0.07, 0.03, 1)
+## Seconds each player gets to take a shot (FR-22).
+@export var shot_clock_seconds := 20.0
+## Strokes added when the shot clock runs out and the turn is skipped (FR-23).
+@export var skip_penalty := 0
 
 const FLOOR_Y := 900.0      # bottom of the solid ground
 const WALL := 40.0          # wall thickness at both ends
@@ -39,6 +44,7 @@ var still_timer := 0.0
 var roll_timer := 0.0
 var last_rest := Vector2.ZERO
 var _solid_polygon := PackedVector2Array()
+var shot_clock: ShotClock
 
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: GameHUD = $HUD
@@ -51,6 +57,12 @@ func _ready() -> void:
 	_build_terrain()
 	cup.position = cup_position
 	cup.body_entered.connect(_on_cup_body_entered)
+
+	shot_clock = ShotClockScene.instantiate()
+	shot_clock.turn_length = shot_clock_seconds
+	shot_clock.ticked.connect(hud.update_clock)
+	shot_clock.expired.connect(_on_shot_clock_expired)
+	add_child(shot_clock)
 
 	# Lets you run this scene directly (F6) without going through the menu.
 	if Game.players.is_empty():
@@ -91,11 +103,14 @@ func _start_turn(index: int) -> void:
 	if Game.players.size() > 1:
 		hud.flash("%s, YOUR SHOT" % player["name"], player["color"])
 	_refresh_hud()
+	shot_clock.start()
 
 
 func _shoot() -> void:
 	# Swing the club first; the ball leaves when the club reaches it.
 	state = State.SWINGING
+	shot_clock.stop()
+	hud.hide_clock()
 	aim_line.visible = false
 	golfer.swing(power)
 	await golfer.impact
@@ -110,6 +125,23 @@ func _shoot() -> void:
 	# TODO (FR-18/19): spin the roulette wheel here and modify the shot.
 	ball.launch(_aim_direction() * MAX_SHOT_SPEED * power / 100.0)
 	_refresh_hud()
+
+
+## The shot clock ran out before the player shot: skip the turn (FR-23).
+func _on_shot_clock_expired() -> void:
+	if state != State.AIMING:
+		return
+	state = State.WAITING
+	aim_line.visible = false
+	hud.hide_clock()
+	var player: Dictionary = Game.players[current]
+	player["strokes"] += skip_penalty
+	var penalty := "  +%d" % skip_penalty if skip_penalty > 0 else ""
+	hud.flash("TIME! %s SKIPPED%s" % [player["name"], penalty], Color("#ff3b3b"))
+	_refresh_hud()
+	await get_tree().create_timer(1.5).timeout
+	if state == State.WAITING:
+		_next_turn()
 
 
 func _end_shot() -> void:
@@ -131,6 +163,7 @@ func _next_turn() -> void:
 
 func _finish() -> void:
 	state = State.FINISHED
+	shot_clock.stop()
 	aim_line.visible = false
 	golfer.visible = false
 	hud.show_results(Game.players, par)
