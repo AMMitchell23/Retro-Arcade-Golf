@@ -4,6 +4,8 @@ extends Node2D
 ## Runs turn-based play: one player shoots at a time, the others wait.
 
 const BallScene := preload("res://scenes/ball.tscn")
+const ShotClockScene := preload("res://scenes/shot_clock.tscn")
+const RouletteScene := preload("res://scenes/roulette_wheel.tscn")
 
 @export var hole_name := "HOLE 1"
 @export var par := 3
@@ -16,6 +18,10 @@ const BallScene := preload("res://scenes/ball.tscn")
 @export var ground_points := PackedVector2Array()
 @export var ground_color := Color("#39ff14")
 @export var fill_color := Color(0.02, 0.07, 0.03, 1)
+## Seconds each player gets to take a shot (FR-22).
+@export var shot_clock_seconds := 20.0
+## Strokes added when the shot clock runs out and the turn is skipped (FR-23).
+@export var skip_penalty := 0
 
 const FLOOR_Y := 900.0      # bottom of the solid ground
 const WALL := 40.0          # wall thickness at both ends
@@ -27,7 +33,7 @@ const STOP_SPEED := 8.0     # below this the ball counts as stopped
 const STOP_TIME := 0.6      # ...for this many seconds
 const MAX_ROLL_TIME := 12.0 # safety net for a ball that never settles
 
-enum State { AIMING, SWINGING, ROLLING, WAITING, FINISHED }
+enum State { AIMING, SPINNING, SWINGING, ROLLING, WAITING, FINISHED }
 
 var state := State.WAITING
 var balls: Array[GolfBall] = []
@@ -39,6 +45,8 @@ var still_timer := 0.0
 var roll_timer := 0.0
 var last_rest := Vector2.ZERO
 var _solid_polygon := PackedVector2Array()
+var shot_clock: ShotClock
+var roulette: RouletteWheel
 
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: GameHUD = $HUD
@@ -52,9 +60,18 @@ func _ready() -> void:
 	cup.position = cup_position
 	cup.body_entered.connect(_on_cup_body_entered)
 
+	shot_clock = ShotClockScene.instantiate()
+	shot_clock.turn_length = shot_clock_seconds
+	shot_clock.ticked.connect(hud.update_clock)
+	shot_clock.expired.connect(_on_shot_clock_expired)
+	add_child(shot_clock)
+
 	# Lets you run this scene directly (F6) without going through the menu.
 	if Game.players.is_empty():
 		Game.setup_players(1)
+	var index := Game.LEVELS.find(scene_file_path)
+	if index != -1:
+		Game.level_index = index
 
 	for i in Game.players.size():
 		var player: Dictionary = Game.players[i]
@@ -74,6 +91,9 @@ func _ready() -> void:
 	camera.reset_smoothing()
 
 	hud.setup(hole_name, par)
+	# The roulette wheel overlay draws on the HUD's layer, above the course.
+	roulette = RouletteScene.instantiate()
+	hud.add_child(roulette)
 	_start_turn(0)
 
 
@@ -91,12 +111,23 @@ func _start_turn(index: int) -> void:
 	if Game.players.size() > 1:
 		hud.flash("%s, YOUR SHOT" % player["name"], player["color"])
 	_refresh_hud()
+	shot_clock.start()
 
 
 func _shoot() -> void:
-	# Swing the club first; the ball leaves when the club reaches it.
-	state = State.SWINGING
+	# The shot is planned: stop the clock and spin the roulette wheel (FR-18).
+	state = State.SPINNING
+	shot_clock.stop()
+	hud.hide_clock()
 	aim_line.visible = false
+	roulette.spin()
+	var modifier: Dictionary = await roulette.spin_finished
+	if state != State.SPINNING:
+		return
+	hud.flash(modifier["name"], RouletteWheel.color_of(modifier))
+
+	# Swing the club; the ball leaves when the club reaches it.
+	state = State.SWINGING
 	golfer.swing(power)
 	await golfer.impact
 	if state != State.SWINGING:
@@ -107,9 +138,26 @@ func _shoot() -> void:
 	state = State.ROLLING
 	still_timer = 0.0
 	roll_timer = 0.0
-	# TODO (FR-18/19): spin the roulette wheel here and modify the shot.
-	ball.launch(_aim_direction() * MAX_SHOT_SPEED * power / 100.0)
+	# Apply the roulette modifier to the stroke (FR-19).
+	ball.launch(roulette.apply(_aim_direction() * MAX_SHOT_SPEED * power / 100.0))
 	_refresh_hud()
+
+
+## The shot clock ran out before the player shot: skip the turn (FR-23).
+func _on_shot_clock_expired() -> void:
+	if state != State.AIMING:
+		return
+	state = State.WAITING
+	aim_line.visible = false
+	hud.hide_clock()
+	var player: Dictionary = Game.players[current]
+	player["strokes"] += skip_penalty
+	var penalty := "  +%d" % skip_penalty if skip_penalty > 0 else ""
+	hud.flash("TIME! %s SKIPPED%s" % [player["name"], penalty], Color("#ff3b3b"))
+	_refresh_hud()
+	await get_tree().create_timer(1.5).timeout
+	if state == State.WAITING:
+		_next_turn()
 
 
 func _end_shot() -> void:
@@ -131,9 +179,11 @@ func _next_turn() -> void:
 
 func _finish() -> void:
 	state = State.FINISHED
+	shot_clock.stop()
 	aim_line.visible = false
 	golfer.visible = false
-	hud.show_results(Game.players, par)
+	Game.record_hole(par)
+	hud.show_results(Game.players, par, Game.is_last_level())
 
 
 func _on_cup_body_entered(body: Node2D) -> void:
@@ -205,7 +255,8 @@ func _process(delta: float) -> void:
 	var aiming := state == State.AIMING
 	aim_line.visible = aiming
 	# Keep the golfer on screen through the swing's follow-through.
-	golfer.visible = aiming or state == State.SWINGING or golfer.is_swinging()
+	golfer.visible = aiming or state == State.SPINNING or state == State.SWINGING \
+			or golfer.is_swinging()
 	if not aiming:
 		return
 
