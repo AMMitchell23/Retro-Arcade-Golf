@@ -94,6 +94,7 @@ func _ready() -> void:
 	# The roulette wheel overlay draws on the HUD's layer, above the course.
 	roulette = RouletteScene.instantiate()
 	hud.add_child(roulette)
+	hud.update_roulette(Game.roulette_enabled)
 	_start_turn(0)
 
 
@@ -115,16 +116,19 @@ func _start_turn(index: int) -> void:
 
 
 func _shoot() -> void:
-	# The shot is planned: stop the clock and spin the roulette wheel (FR-18).
+	# The shot is planned: stop the clock and, if the roulette wheel is on,
+	# spin it (FR-18). The setting is read once so toggling mid-shot is safe.
+	var use_roulette := Game.roulette_enabled
 	state = State.SPINNING
 	shot_clock.stop()
 	hud.hide_clock()
 	aim_line.visible = false
-	roulette.spin()
-	var modifier: Dictionary = await roulette.spin_finished
-	if state != State.SPINNING:
-		return
-	hud.flash(modifier["name"], RouletteWheel.color_of(modifier))
+	if use_roulette:
+		roulette.spin()
+		var modifier: Dictionary = await roulette.spin_finished
+		if state != State.SPINNING:
+			return
+		hud.flash(modifier["name"], RouletteWheel.color_of(modifier))
 
 	# Swing the club; the ball leaves when the club reaches it.
 	state = State.SWINGING
@@ -138,8 +142,9 @@ func _shoot() -> void:
 	state = State.ROLLING
 	still_timer = 0.0
 	roll_timer = 0.0
-	# Apply the roulette modifier to the stroke (FR-19).
-	ball.launch(roulette.apply(_aim_direction() * MAX_SHOT_SPEED * power / 100.0))
+	var velocity := _aim_direction() * MAX_SHOT_SPEED * power / 100.0
+	# Apply the roulette modifier to the stroke (FR-19), when the wheel is on.
+	ball.launch(roulette.apply(velocity) if use_roulette else velocity)
 	_refresh_hud()
 
 
@@ -227,6 +232,14 @@ func _score_name(strokes: int) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		Game.go_to_main_menu()
+		return
+	# R turns the roulette wheel on or off; it takes effect from the next shot.
+	if event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_R:
+		Game.toggle_roulette()
+		hud.update_roulette(Game.roulette_enabled)
+		hud.flash("ROULETTE %s" % ("ON" if Game.roulette_enabled else "OFF"),
+				RouletteWheel.NEUTRAL_COLOR)
 		return
 	if state != State.AIMING:
 		return

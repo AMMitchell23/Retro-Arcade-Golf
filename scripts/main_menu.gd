@@ -16,6 +16,7 @@ const TITLE := """
 @onready var main_box: VBoxContainer = $Center/Main
 @onready var play_box: VBoxContainer = $Center/PlayMenu
 @onready var player_count: SpinBox = $Center/PlayMenu/PlayerRow/PlayerCount
+@onready var roulette_button: Button = $Center/PlayMenu/RouletteButton
 
 
 func _ready() -> void:
@@ -26,6 +27,10 @@ func _ready() -> void:
 	$Center/PlayMenu/MultiButton.pressed.connect(_on_multi_pressed)
 	$Center/PlayMenu/BackButton.pressed.connect(_show_play_menu.bind(false))
 	player_count.max_value = Game.MAX_PLAYERS
+	# Roulette wheel on/off (FR-18). Shows the current setting for this session.
+	roulette_button.set_pressed_no_signal(Game.roulette_enabled)
+	_update_roulette_button()
+	roulette_button.toggled.connect(_on_roulette_toggled)
 	_show_play_menu(false)
 
 
@@ -36,6 +41,15 @@ func _show_play_menu(show_play: bool) -> void:
 		$Center/PlayMenu/SingleButton.grab_focus()
 	else:
 		$Center/Main/PlayButton.grab_focus()
+
+
+func _on_roulette_toggled(on: bool) -> void:
+	Game.set_roulette_enabled(on)
+	_update_roulette_button()
+
+
+func _update_roulette_button() -> void:
+	roulette_button.text = "[ ROULETTE WHEEL: %s ]" % ("ON" if Game.roulette_enabled else "OFF")
 
 
 func _on_multi_pressed() -> void:
