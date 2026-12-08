@@ -99,6 +99,13 @@ custom_minimum_size = Vector2(380, 48)
 layout_mode = 2
 text = "[ LOCAL MULTIPLAYER ]"
 
+[node name="RouletteButton" type="Button" parent="Center/PlayMenu"]
+custom_minimum_size = Vector2(380, 48)
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "[ ROULETTE WHEEL: ON ]"
+
 [node name="BackButton" type="Button" parent="Center/PlayMenu"]
 custom_minimum_size = Vector2(380, 48)
 layout_mode = 2

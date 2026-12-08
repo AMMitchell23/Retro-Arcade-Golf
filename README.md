@@ -16,6 +16,7 @@ Built with **Godot 4.7** (GDScript).
 | Aim (angle) | A / D or Left / Right | move the mouse |
 | Power | W / S or Up / Down | scroll wheel |
 | Shoot | Space or Enter | left click |
+| Roulette wheel on/off | R | |
 | Back to menu | Esc | |
 
 ## What's in this slice (Sprint 2 goal)
@@ -31,6 +32,7 @@ Built with **Godot 4.7** (GDScript).
 
 Local multiplayer is hot-seat and turn-based (FR-16): players share the keyboard and take turns, the others' balls are dimmed.
 A shot clock (FR-22, FR-23) gives each player 20 seconds to shoot; if it runs out the turn is skipped. Change `shot_clock_seconds` and `skip_penalty` on a level's root node to tune it.
+The roulette wheel (FR-18, FR-19) spins before each shot and is on by default. Turn it off or on with the `[ ROULETTE WHEEL ]` button in the Play Menu, or press R during a hole; the change applies from the next shot and lasts until the game is closed.
 A results screen (FR-26) ranks players by strokes at the end of the hole.
 
 After a shot is confirmed, a roulette wheel (FR-18, FR-19) spins and lands on one of eight modifiers that change the launch velocity: POWER BOOST (x1.3), WEAK SWING (x0.6), TAILWIND / HEADWIND (+/-300 horizontal speed), STEADY (no change), REVERSE (flips left/right), MOON SHOT (25 degrees steeper, x1.15) and WOBBLE (random tilt up to 15 degrees). Press Space or click to skip the spin. Modifiers live in `MODIFIERS` in `scripts/roulette_wheel.gd`.

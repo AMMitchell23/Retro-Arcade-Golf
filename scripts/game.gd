@@ -26,6 +26,18 @@ var players: Array[Dictionary] = []
 var level_index := 0
 ## Par of each finished hole, by level index.
 var hole_pars: Array = []
+## Whether the roulette wheel spins before each shot (FR-18). Players turn it
+## on or off in the Play Menu or with R in game; it stays set until the game
+## is closed.
+var roulette_enabled := true
+
+
+func set_roulette_enabled(enabled: bool) -> void:
+	roulette_enabled = enabled
+
+
+func toggle_roulette() -> void:
+	roulette_enabled = not roulette_enabled
 
 
 func setup_players(count: int) -> void:

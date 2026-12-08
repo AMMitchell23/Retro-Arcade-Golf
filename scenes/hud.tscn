@@ -44,7 +44,7 @@ offset_right = 1256.0
 offset_bottom = 696.0
 theme_override_colors/font_color = Color(0.5, 0.56, 0.62, 1)
 theme_override_font_sizes/font_size = 16
-text = "A/D or LEFT/RIGHT or mouse: aim    W/S or UP/DOWN or wheel: power    SPACE or click: shoot    ESC: menu"
+text = "A/D or LEFT/RIGHT or mouse: aim    W/S or UP/DOWN or wheel: power    SPACE or click: shoot    R: roulette ON    ESC: menu"
 
 [node name="Message" type="Label" parent="."]
 offset_left = 140.0

@@ -57,6 +57,12 @@ func update_clock(seconds_left: int) -> void:
 	clock.modulate.a = 0.45 if warning and seconds_left % 2 == 1 else 1.0
 
 
+## Controls hint, with the roulette wheel's current setting.
+func update_roulette(enabled: bool) -> void:
+	$Hint.text = "A/D or LEFT/RIGHT or mouse: aim    W/S or UP/DOWN or wheel: power    " \
+			+ "SPACE or click: shoot    R: roulette %s    ESC: menu" % ("ON" if enabled else "OFF")
+
+
 func hide_clock() -> void:
 	clock.visible = false
 
